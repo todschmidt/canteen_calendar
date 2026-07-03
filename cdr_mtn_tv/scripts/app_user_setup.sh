@@ -74,6 +74,7 @@ chmod +x \
   scripts/git_repo_check.sh \
   scripts/configure_displays.sh \
   scripts/disable_blanking.sh \
+  scripts/hide_cursor.sh \
   scripts/start_displays.sh \
   scripts/xsession.sh \
   scripts/startup_render.sh \

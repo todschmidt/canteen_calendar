@@ -11,7 +11,7 @@ Runs on a Raspberry Pi 4 with two 1080p HDMI outputs:
 | TV | Resolution | Content | Update method |
 |----|------------|---------|---------------|
 | TV1 | 1920×1080 landscape | Draft & food menu table | Web editor → Generate button |
-| TV2 | 1920×1080 (rendered portrait, rotated −90°) | This Week + Upcoming events poster | Daily 8 AM cron + startup refresh |
+| TV2 | 1920×1080 (rendered portrait, rotated −90°) | This Week + Upcoming events poster | Daily 1/2/3 PM cron + startup refresh |
 
 **Pi production:** TVs use `feh` to display JPG files directly (lightweight, no browser on TVs).
 
@@ -81,7 +81,7 @@ This script:
    - `cdr-mtn-tv-startup` — on boot: refresh events + render menu JPGs
    - `cdr-mtn-tv-web` — Flask editor on port 9000 (starts after startup)
 5. Configures lightdm autologin → extended dual-HDMI xrandr → `feh` on `:0` (TV1 + TV2)
-6. Adds cron (as `cdr_mtn_tv`): `0 8 * * *` — daily 8 AM events refresh
+6. Adds cron (as `cdr_mtn_tv`): `0 13,14,15 * * *` — daily 1 PM, 2 PM, and 3 PM events refresh
 
 **Boot order:** `network` → startup (images + ready marker) → lightdm autologin → wait HDMI → feh displays
 
@@ -125,7 +125,7 @@ All settings in [`config.json`](config.json):
 | `placeholders` | Default header/footer text |
 | `display_refresh_seconds` | Image poll interval (debug pages + feh `--reload`) |
 | `ports` | Debug mode ports: editor 9000, tv1 9001, tv2 9002 |
-| `cron_schedule` | Documented cron expression (`0 8 * * *`) |
+| `cron_schedules` | Documented cron expressions (`0 13 * * *`, `0 14 * * *`, `0 15 * * *`) |
 
 Editable menu content is stored in [`data/menu.json`](data/menu.json).
 
@@ -202,6 +202,10 @@ Layered disable is applied by install + xsession:
 Check: `DISPLAY=:0 xset q` — DPMS should be Disabled, timeout 0.
 
 **Do not use `xset dpms force off`** — that turns monitors off (blank until keypress). Use `xset -dpms` and `xset dpms force on` to wake.
+
+### Mouse cursor visible on TVs
+
+`hide_cursor.sh` runs `unclutter -idle 0 -root` at X session start (installed via `install_pi.sh`). Check: `pgrep -a unclutter`.
 
 ### TV2 events not updating
 

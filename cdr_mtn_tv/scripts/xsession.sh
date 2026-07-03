@@ -39,4 +39,6 @@ if command -v openbox >/dev/null 2>&1; then
   openbox &
 fi
 
+"${INSTALL_DIR}/scripts/hide_cursor.sh" || true
+
 exec "${INSTALL_DIR}/scripts/start_displays.sh"

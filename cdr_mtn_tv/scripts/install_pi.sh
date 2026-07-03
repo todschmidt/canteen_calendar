@@ -78,7 +78,7 @@ if command -v apt-get >/dev/null 2>&1; then
     xserver-xorg-core xserver-xorg \
     xserver-xorg-input-all xserver-xorg-video-all \
     x11-common x11-xserver-utils xinit dbus-x11 \
-    lightdm openbox
+    lightdm openbox unclutter
   systemctl enable lightdm.service 2>/dev/null || true
   systemctl set-default graphical.target 2>/dev/null || true
 fi
@@ -217,10 +217,12 @@ systemctl enable cdr-mtn-tv-startup.service cdr-mtn-tv-web.service
 # ---------------------------------------------------------------------------
 # 7. Cron
 # ---------------------------------------------------------------------------
-CRON_LINE="0 8 * * * cd ${INSTALL_DIR} && ${PYTHON} scripts/refresh_events.py >> ${INSTALL_DIR}/output/refresh.log 2>&1"
+CRON_REFRESH="cd ${INSTALL_DIR} && ${PYTHON} scripts/refresh_events.py >> ${INSTALL_DIR}/output/refresh.log 2>&1"
 (
   run_as_user crontab -l 2>/dev/null | grep -v "scripts/refresh_events.py" || true
-  echo "${CRON_LINE}"
+  echo "0 13 * * * ${CRON_REFRESH}"
+  echo "0 14 * * * ${CRON_REFRESH}"
+  echo "0 15 * * * ${CRON_REFRESH}"
 ) | run_as_user crontab -
 
 # ---------------------------------------------------------------------------

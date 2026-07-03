@@ -57,6 +57,7 @@ launch_feh() {
   DISPLAY="${DISPLAY}" feh --borderless --auto-zoom --reload "${REFRESH}" \
     --geometry "${TV2_GEOM}" "${TV2}" &
   "${INSTALL_DIR}/scripts/disable_blanking.sh" || true
+  "${INSTALL_DIR}/scripts/hide_cursor.sh" || true
 }
 
 launch_feh

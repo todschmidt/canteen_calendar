@@ -43,7 +43,7 @@
   },
   "display_refresh_seconds": 30,
   "ports": { "editor": 9000, "tv1": 9001, "tv2": 9002 },
-  "cron_schedule": "0 8 * * *",
+  "cron_schedules": ["0 13 * * *", "0 14 * * *", "0 15 * * *"],
   "assets": {
     "events_header": "assets/header.png"
   },

@@ -36,7 +36,7 @@ flowchart LR
   end
 
   subgraph refresh [TV2 Refresh]
-    Cron["cron 8:00 AM"]
+    Cron["cron 1/2/3 PM"]
     Startup["startup on boot"]
     EventsRender[events_display/render.py]
     WPAPI[WordPress API]
@@ -55,7 +55,7 @@ flowchart LR
 | Debug TV display | Minimal display.html with cache-busted img |
 | Flask concurrency | No threads — subprocess launcher for debug |
 | Web UI | Separate editor.html + events.html with breadcrumb |
-| TV2 refresh | Cron 8 AM + startup refresh on boot |
+| TV2 refresh | Cron 1/2/3 PM + startup refresh on boot |
 | Pi setup | Idempotent install_pi.sh |
 | Config | menu_groups + menu_columns width_percent |
 | Chromium | Optional fallback only |
