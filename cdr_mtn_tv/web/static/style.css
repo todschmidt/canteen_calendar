@@ -24,6 +24,21 @@ h1 {
   margin-bottom: 0.5rem;
 }
 
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.page-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.menu-updated {
+  margin-bottom: 0;
+}
+
 .subtitle {
   color: #aaa;
   margin-bottom: 1rem;
@@ -40,6 +55,19 @@ h1 {
   background: #4a2d2d;
   padding: 0.75rem 1rem;
   border-radius: 4px;
+}
+
+.error-banner {
+  background: #5a2020;
+  border: 1px solid #a04040;
+  border-radius: 4px;
+  color: #ffd4d4;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.error-banner[hidden] {
+  display: none;
 }
 
 fieldset {
@@ -91,6 +119,85 @@ input.wide {
   max-width: none;
 }
 
+.editor-table .checkbox-cell {
+  text-align: center;
+  width: 2.5rem;
+}
+
+.editor-table .checkbox-cell input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+.editor-table .icon-cell {
+  text-align: center;
+  width: 2.25rem;
+}
+
+.icon-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #aaa;
+  line-height: 0;
+  padding: 0.25rem;
+}
+
+.icon-btn:hover {
+  background: #333;
+  border-color: #555;
+  color: #eee;
+  filter: none;
+}
+
+.icon-btn-promote {
+  color: #8ec8ff;
+}
+
+.icon-btn-promote:hover {
+  color: #c8e4ff;
+}
+
+.editor-table tr.out-of-stock input[type="text"] {
+  opacity: 0.65;
+}
+
+.editor-table tr.out-of-stock td {
+  position: relative;
+}
+
+.editor-table tr.out-of-stock td::after {
+  background: #bbb;
+  content: "";
+  height: 2px;
+  left: 0.35rem;
+  margin-top: -1px;
+  pointer-events: none;
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+}
+
+.editor-table tr.out-of-stock td:first-child::after,
+.editor-table tr.out-of-stock td.icon-cell::after,
+.editor-table tr.out-of-stock td.checkbox-cell::after {
+  content: none;
+}
+
+.editor-table .abv-col {
+  width: 6.5rem;
+  white-space: nowrap;
+}
+
+.input-affix.input-abv {
+  width: auto;
+}
+
+.input-affix.input-abv input {
+  width: 6ch;
+  flex: none;
+}
+
 .input-affix {
   display: inline-flex;
   align-items: center;
@@ -118,8 +225,7 @@ input.wide {
   margin-top: 0;
 }
 
-.actions,
-.generate-form {
+.actions {
   margin-top: 1rem;
 }
 
@@ -188,6 +294,7 @@ a.button:hover {
 }
 
 fieldset.section-draft legend { color: var(--color-white, #fff); }
+fieldset.section-draft-queue legend { color: var(--color-white, #fff); }
 fieldset.section-wine legend { color: var(--color-wine, #ffa500); }
 fieldset.section-beverage legend { color: var(--color-beverage, #64b4ff); }
 fieldset.section-food legend { color: var(--color-food, #50dc50); }

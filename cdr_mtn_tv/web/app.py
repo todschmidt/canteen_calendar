@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 from flask import (
@@ -26,10 +27,23 @@ from events_display.render import (  # noqa: E402
     render_events,
 )
 from menu_display.render import render_menu  # noqa: E402
-from menu_format import parse_abv, parse_price  # noqa: E402
+from menu_format import empty_draft_row, parse_abv, parse_price  # noqa: E402
 from paths import load_config, root_path  # noqa: E402
 
 ROLE = os.environ.get("CDR_ROLE", "editor")
+
+
+def normalize_menu_drafts(menu: dict, layout: dict) -> None:
+    draft_count = layout.get("draft_row_count", 14)
+    queue_count = layout.get("draft_queue_row_count", 4)
+    draft = menu.setdefault("draft", [])
+    while len(draft) < draft_count:
+        draft.append(empty_draft_row())
+    menu["draft"] = draft[:draft_count]
+    queue = menu.setdefault("draft_queue", [])
+    while len(queue) < queue_count:
+        queue.append(empty_draft_row())
+    menu["draft_queue"] = queue[:queue_count]
 
 
 def create_app(role: str = ROLE) -> Flask:
@@ -57,12 +71,20 @@ def create_app(role: str = ROLE) -> Flask:
         menu_path = root_path("data", "menu.json")
         with open(menu_path, encoding="utf-8") as f:
             menu = json.load(f)
+        layout = config.get("menu_layout", {})
+        normalize_menu_drafts(menu, layout)
         tv1_path = root_path(config["output"]["tv1_menu"])
+        menu_updated = None
+        if menu_path.exists():
+            menu_updated = datetime.fromtimestamp(
+                menu_path.stat().st_mtime,
+            ).strftime("%I:%M %p").lstrip("0")
         return render_template(
             "editor.html",
             menu=menu,
             config=config,
             saved=request.args.get("saved"),
+            menu_updated=menu_updated,
             has_preview=tv1_path.exists(),
             preview_ts=int(time.time()),
         )
@@ -98,10 +120,21 @@ def create_app(role: str = ROLE) -> Flask:
             },
         }
         for i in range(layout.get("draft_row_count", 12)):
-            menu["draft"].append({
+            draft_row = {
                 "name": request.form.get(f"draft_{i}_name", ""),
                 "abv": parse_abv(request.form.get(f"draft_{i}_abv", "")),
                 "price": parse_price(request.form.get(f"draft_{i}_price", "")),
+            }
+            if request.form.get(f"draft_{i}_out_of_stock") == "1":
+                draft_row["out_of_stock"] = True
+            menu["draft"].append(draft_row)
+        queue_count = layout.get("draft_queue_row_count", 4)
+        menu["draft_queue"] = []
+        for i in range(queue_count):
+            menu["draft_queue"].append({
+                "name": request.form.get(f"queue_{i}_name", ""),
+                "abv": parse_abv(request.form.get(f"queue_{i}_abv", "")),
+                "price": parse_price(request.form.get(f"queue_{i}_price", "")),
             })
         for i in range(layout.get("wine_row_count", 11)):
             menu["wine"]["items"].append({
@@ -119,7 +152,8 @@ def create_app(role: str = ROLE) -> Flask:
         with open(menu_path, "w", encoding="utf-8") as f:
             json.dump(menu, f, indent=2)
             f.write("\n")
-        return redirect(url_for("editor", saved="1"))
+        render_menu(config=config, menu=menu)
+        return redirect(url_for("editor", saved="generated"))
 
     @app.route("/generate", methods=["POST"])
     def generate_menu():

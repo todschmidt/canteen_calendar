@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from menu_format import format_abv, format_price  # noqa: E402
+from menu_format import draft_rows_for_display, format_abv, format_price  # noqa: E402
 from paths import load_config, root_path  # noqa: E402
 
 # Set True to print sidebar font-fit diagnostics.
@@ -200,14 +200,32 @@ def draw_sidebar(image, x, y, w, h, text, config):
     image.paste(rotated, (rx, ry), rotated)
 
 
-def draw_split_row(draw, y, name, abv, price, x, width, font, fill, abv_x, price_x, pad_x):
-    draw.text((x + pad_x, y), name, font=font, fill=fill)
+def draw_split_row(
+    draw, y, name, abv, price, x, width, font, fill, abv_x, price_x, pad_x, strike=False,
+):
+    name_x = x + pad_x
+    draw.text((name_x, y), name, font=font, fill=fill)
+    abv_w = 0
     if abv:
         abv_w, _ = text_size(draw, abv, font)
         draw.text((abv_x - abv_w // 2, y), abv, font=font, fill=fill)
     if price:
         price_w, _ = text_size(draw, price, font)
         draw.text((price_x - price_w, y), price, font=font, fill=fill)
+    if strike and (name or abv or price):
+        boxes = []
+        if name:
+            boxes.append(draw.textbbox((name_x, y), name, font=font))
+        if abv:
+            boxes.append(draw.textbbox((abv_x - abv_w // 2, y), abv, font=font))
+        if price:
+            boxes.append(draw.textbbox((price_x - price_w, y), price, font=font))
+        top = min(box[1] for box in boxes)
+        bottom = max(box[3] for box in boxes)
+        left = min(box[0] for box in boxes)
+        right = max(box[2] for box in boxes)
+        mid_y = (top + bottom) // 2
+        draw.line([(left, mid_y), (right, mid_y)], fill=fill, width=2)
 
 
 def draw_name_price_row(draw, y, name, price, x, width, font, fill, pad_x):
@@ -267,7 +285,7 @@ def render_menu(config: dict | None = None, menu: dict | None = None) -> Path:
         menu.get("sidebar_right", "Cedar Mountain Canteen"), config,
     )
 
-    draft_rows = menu.get("draft", [])
+    draft_rows = draft_rows_for_display(menu.get("draft", []), layout["draft_row_count"])
     draft_count = layout["draft_row_count"]
     draft_slots = draft_count + 2
     row_h = content_h // max(draft_slots, 1)
@@ -286,6 +304,7 @@ def render_menu(config: dict | None = None, menu: dict | None = None) -> Path:
             format_price(row.get("price", "")),
             main_x, draft_w, draft_font, white,
             abv_x, price_x, content_pad_x,
+            strike=bool(row.get("out_of_stock")),
         )
 
     ry = 10

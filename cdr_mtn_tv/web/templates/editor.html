@@ -19,15 +19,36 @@
   {% include '_nav.html' %}
 
   <main>
-    <h1>TV1 Menu Editor</h1>
+    <div class="page-header">
+      <a
+        href="{{ url_for('editor', saved='refreshed') }}"
+        class="button"
+        onclick="return confirm('Reload menu from server? Unsaved changes will be lost.')"
+      >Refresh</a>
+      <div>
+        <h1>TV1 Menu Editor</h1>
+        {% if menu_updated %}
+        <p class="subtitle menu-updated">Server copy updated {{ menu_updated }}</p>
+        {% endif %}
+      </div>
+    </div>
 
-    {% if saved == '1' %}
-    <p class="notice">Menu saved.</p>
-    {% elif saved == 'generated' %}
-    <p class="notice">Menu image generated. TV1 display will refresh automatically.</p>
+    {% if saved == 'generated' %}
+    <p class="notice">Menu saved and TV1 image generated. TV1 display will refresh automatically.</p>
+    {% elif saved == 'refreshed' %}
+    <p class="notice">Reloaded latest menu from server.</p>
     {% endif %}
 
-    <form method="post" action="{{ url_for('save_menu') }}">
+    <form
+      id="menu-form"
+      method="post"
+      action="{{ url_for('save_menu') }}"
+      data-draft-count="{{ config.menu_layout.draft_row_count }}"
+      data-queue-count="{{ config.menu_layout.draft_queue_row_count }}"
+    >
+      <div id="promote-error" class="error-banner" role="alert" hidden>
+        No space on the live draft list. Clear a row or mark one out of stock first.
+      </div>
       <fieldset class="menu-editor-full section-sidebars">
         <legend>Sidebars</legend>
         <p class="subtitle">Vertical labels on the left and right edges of the TV display.</p>
@@ -45,19 +66,33 @@
         <div class="menu-editor-col menu-editor-left">
           <fieldset class="section-draft">
             <legend>Draft ({{ config.menu_layout.draft_row_count }})</legend>
-            <p class="subtitle">Left column on TV — name, ABV, and price.</p>
+            <p class="subtitle">Left column on TV — name, ABV, and price. TV sorts by price; 0% ABV and mg items appear last.</p>
             <table class="editor-table">
               <thead>
-                <tr><th>#</th><th>Name</th><th>ABV</th><th>Price</th></tr>
+                <tr><th>#</th><th></th><th>OOS</th><th>Name</th><th>ABV</th><th>Price</th></tr>
               </thead>
               <tbody>
                 {% for i in range(config.menu_layout.draft_row_count) %}
                 {% set row = menu.draft[i] if i < menu.draft|length else {} %}
-                <tr>
+                <tr class="{% if row.get('out_of_stock') %}out-of-stock{% endif %}">
                   <td>{{ i + 1 }}</td>
-                    <td><input type="text" name="draft_{{ i }}_name" value="{{ row.get('name', '') }}"></td>
-                  <td>
-                    <span class="input-affix">
+                  <td class="icon-cell">
+                    <button type="button" class="icon-btn" data-clear-draft="{{ i }}" title="Clear row" aria-label="Clear row">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                    </button>
+                  </td>
+                  <td class="checkbox-cell">
+                    <input
+                      type="checkbox"
+                      name="draft_{{ i }}_out_of_stock"
+                      value="1"
+                      {% if row.get('out_of_stock') %}checked{% endif %}
+                      title="Out of stock"
+                    >
+                  </td>
+                  <td><input type="text" name="draft_{{ i }}_name" value="{{ row.get('name', '') }}"></td>
+                  <td class="abv-col">
+                    <span class="input-affix input-abv">
                       <input type="text" name="draft_{{ i }}_abv" value="{{ row.get('abv', '') | editor_abv }}" inputmode="decimal">
                       <span class="suffix">%</span>
                     </span>
@@ -66,6 +101,47 @@
                     <span class="input-affix">
                       <span class="prefix">$</span>
                       <input type="text" name="draft_{{ i }}_price" value="{{ row.get('price', '') | editor_price }}" inputmode="decimal">
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </fieldset>
+
+          <fieldset class="section-draft-queue">
+            <legend>Waiting to Tap ({{ config.menu_layout.draft_queue_row_count }})</legend>
+            <p class="subtitle">Queue for upcoming taps — not shown on TV. Promote to live when ready.</p>
+            <table class="editor-table">
+              <thead>
+                <tr><th>#</th><th></th><th></th><th>Name</th><th>ABV</th><th>Price</th></tr>
+              </thead>
+              <tbody>
+                {% for i in range(config.menu_layout.draft_queue_row_count) %}
+                {% set row = menu.draft_queue[i] if i < menu.draft_queue|length else {} %}
+                <tr>
+                  <td>{{ i + 1 }}</td>
+                  <td class="icon-cell">
+                    <button type="button" class="icon-btn" data-clear-queue="{{ i }}" title="Clear row" aria-label="Clear row">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                    </button>
+                  </td>
+                  <td class="icon-cell">
+                    <button type="button" class="icon-btn icon-btn-promote" data-promote-queue="{{ i }}" title="Promote to live" aria-label="Promote to live">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                    </button>
+                  </td>
+                  <td><input type="text" name="queue_{{ i }}_name" value="{{ row.get('name', '') }}"></td>
+                  <td class="abv-col">
+                    <span class="input-affix input-abv">
+                      <input type="text" name="queue_{{ i }}_abv" value="{{ row.get('abv', '') | editor_abv }}" inputmode="decimal">
+                      <span class="suffix">%</span>
+                    </span>
+                  </td>
+                  <td>
+                    <span class="input-affix">
+                      <span class="prefix">$</span>
+                      <input type="text" name="queue_{{ i }}_price" value="{{ row.get('price', '') | editor_price }}" inputmode="decimal">
                     </span>
                   </td>
                 </tr>
@@ -178,12 +254,8 @@
       </fieldset>
 
       <div class="actions">
-        <button type="submit">Save</button>
+        <button type="submit" class="primary">Save &amp; Generate TV1 Image</button>
       </div>
-    </form>
-
-    <form method="post" action="{{ url_for('generate_menu') }}" class="generate-form">
-      <button type="submit" class="primary">Generate TV1 Image</button>
     </form>
 
     {% if has_preview %}
@@ -198,5 +270,6 @@
     </fieldset>
     {% endif %}
   </main>
+  <script src="{{ url_for('static', filename='editor.js') }}"></script>
 </body>
 </html>
