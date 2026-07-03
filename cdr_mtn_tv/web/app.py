@@ -28,6 +28,7 @@ from events_display.render import (  # noqa: E402
 )
 from menu_display.render import render_menu  # noqa: E402
 from menu_format import empty_draft_row, parse_abv, parse_price  # noqa: E402
+from menu_storage import save_menu_json  # noqa: E402
 from paths import load_config, root_path  # noqa: E402
 
 ROLE = os.environ.get("CDR_ROLE", "editor")
@@ -149,9 +150,7 @@ def create_app(role: str = ROLE) -> Flask:
             })
 
         menu_path = root_path("data", "menu.json")
-        with open(menu_path, "w", encoding="utf-8") as f:
-            json.dump(menu, f, indent=2)
-            f.write("\n")
+        save_menu_json(menu_path, menu)
         render_menu(config=config, menu=menu)
         return redirect(url_for("editor", saved="generated"))
 

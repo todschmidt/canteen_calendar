@@ -176,6 +176,7 @@ cdr_mtn_tv/output/*
 
 # Pi-local menu data (edited via web UI — never overwrite on deploy)
 cdr_mtn_tv/data/menu.json
+cdr_mtn_tv/data/menu.json.bak*
 cdr_mtn_tv/data/.menu.json.preserve
 
 credentials.json
