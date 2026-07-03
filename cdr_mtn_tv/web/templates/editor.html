@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="300">
   <title>Menu Editor — cdr_mtn_tv</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
@@ -27,9 +28,9 @@
       >Refresh</a>
       <div>
         <h1>TV1 Menu Editor</h1>
-        {% if menu_updated %}
-        <p class="subtitle menu-updated">Server copy updated {{ menu_updated }}</p>
-        {% endif %}
+        <p class="subtitle menu-updated">
+          {% if menu_updated %}Server copy updated {{ menu_updated }} · {% endif %}Page reloads every 5 minutes.
+        </p>
       </div>
     </div>
 
