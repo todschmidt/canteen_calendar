@@ -174,7 +174,9 @@ tv_display/canteenmonthlyposter_rotated.jpg
 cdr_mtn_tv/output/*
 !cdr_mtn_tv/output/.gitkeep
 
-.ruff_cache
+# Pi-local menu data (edited via web UI — never overwrite on deploy)
+cdr_mtn_tv/data/menu.json
+cdr_mtn_tv/data/.menu.json.preserve
 
 credentials.json
 token.pickle
@@ -192,3 +194,7 @@ podcast/terraform/layer
 
 **/layer.zip
 **/*.zip
+
+tmp/*
+cdr_mtn_tv/output/*
+!cdr_mtn_tv/output/.gitkeep

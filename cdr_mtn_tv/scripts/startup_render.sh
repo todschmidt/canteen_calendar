@@ -19,6 +19,11 @@ rm -f "${READY}"
 
 cd "${INSTALL_DIR}"
 
+# Seed menu.json on first boot if missing (live file is gitignored on the Pi).
+if [[ ! -f data/menu.json && -f data/menu.json.example ]]; then
+  cp -a data/menu.json.example data/menu.json
+fi
+
 # TV2 first — may require network for the WordPress events API.
 "${PYTHON}" scripts/refresh_events.py || true
 

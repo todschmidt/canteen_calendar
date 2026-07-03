@@ -28,6 +28,7 @@ echo "Repo dir:    ${REPO_DIR}"
 echo "Install dir: ${INSTALL_DIR}"
 
 reclaim_repo() {
+  preserve_menu
   if [[ -e "${REPO_DIR}" ]]; then
     echo "WARN: reclaiming ${REPO_DIR} (broken or root-poisoned git metadata)"
     rm -rf "${REPO_DIR}" || {
@@ -38,15 +39,50 @@ reclaim_repo() {
   git clone "${REPO_URL}" "${REPO_DIR}"
 }
 
-echo "--- Syncing repository ---"
-if git_repo_healthy "${REPO_DIR}"; then
+MENU_JSON="${INSTALL_DIR}/data/menu.json"
+MENU_EXAMPLE="${INSTALL_DIR}/data/menu.json.example"
+MENU_PRESERVE="${INSTALL_DIR}/data/.menu.json.preserve"
+
+preserve_menu() {
+  [[ -f "${MENU_JSON}" ]] || return 0
+  mkdir -p "$(dirname "${MENU_JSON}")"
+  cp -a "${MENU_JSON}" "${MENU_PRESERVE}"
+}
+
+restore_menu() {
+  if [[ -f "${MENU_PRESERVE}" ]]; then
+    mkdir -p "$(dirname "${MENU_JSON}")"
+    cp -a "${MENU_PRESERVE}" "${MENU_JSON}"
+    return 0
+  fi
+  if [[ ! -f "${MENU_JSON}" && -f "${MENU_EXAMPLE}" ]]; then
+    mkdir -p "$(dirname "${MENU_JSON}")"
+    cp -a "${MENU_EXAMPLE}" "${MENU_JSON}"
+  fi
+}
+
+sync_repo() {
   cd "${REPO_DIR}"
   git config core.fileMode false
+
+  if git diff --name-only --diff-filter=U | grep -q .; then
+    echo "WARN: stale merge in progress — aborting before sync"
+    preserve_menu
+    git merge --abort 2>/dev/null || true
+  fi
+
+  preserve_menu
   if ! git pull --ff-only; then
-    echo "WARN: pull failed; resetting to origin/main"
+    echo "WARN: pull failed; resetting to origin/main (menu.json preserved separately)"
     git fetch origin
     git reset --hard origin/main
   fi
+}
+
+echo "--- Syncing repository ---"
+preserve_menu
+if git_repo_healthy "${REPO_DIR}"; then
+  sync_repo
 else
   reclaim_repo
   cd "${REPO_DIR}"
@@ -59,6 +95,8 @@ if [[ ! -d "${INSTALL_DIR}" ]]; then
 fi
 
 cd "${INSTALL_DIR}"
+
+restore_menu
 
 echo "--- Python venv ---"
 if [[ ! -d "${VENV}" ]]; then

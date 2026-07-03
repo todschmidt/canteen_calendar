@@ -127,7 +127,7 @@ All settings in [`config.json`](config.json):
 | `ports` | Debug mode ports: editor 9000, tv1 9001, tv2 9002 |
 | `cron_schedules` | Documented cron expressions (`0 13 * * *`, `0 14 * * *`, `0 15 * * *`) |
 
-Editable menu content is stored in [`data/menu.json`](data/menu.json).
+Editable menu content is stored in [`data/menu.json`](data/menu.json) (gitignored on the Pi — live data is never overwritten by `git pull`).
 
 <<<END_SECTION>>>
 
