@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Event Announcement Posts
  * Description: Automatically generates blog posts from Events Calendar events + manual generate button.
- * Version: 1.0
+ * Version: 1.1
  */
 
 if (!defined('ABSPATH')) exit;
@@ -27,6 +27,10 @@ function eap_create_or_update_announcement($event_id) {
     // fallback: if already past, publish immediately
     $status = ($publish_ts <= time()) ? 'publish' : 'future';
 
+    $stream_category = (stripos($event->post_title, 'Owen') !== false)
+        ? 'Owen Live Stream'
+        : 'Livestream';
+
     $post_data = [
         'post_title'   => $event->post_title,
         'post_content' =>
@@ -35,6 +39,10 @@ function eap_create_or_update_announcement($event_id) {
         'post_type'    => 'post',
         'post_status'  => $status,
         'post_date'    => date('Y-m-d H:i:s', $publish_ts),
+        'post_category' => array_filter([
+            get_cat_ID('General News') ?: wp_create_category('General News'),
+            get_cat_ID($stream_category) ?: wp_create_category($stream_category),
+        ]),
     ];
 
     // create or update

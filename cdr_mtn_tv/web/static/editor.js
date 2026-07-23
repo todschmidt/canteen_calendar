@@ -40,6 +40,7 @@
     field(`queue_${index}_name`).value = "";
     field(`queue_${index}_abv`).value = "";
     field(`queue_${index}_price`).value = "";
+    field(`queue_${index}_notes`).value = "";
   }
 
   function findPromotionSlot() {

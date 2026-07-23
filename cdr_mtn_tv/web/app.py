@@ -27,7 +27,7 @@ from events_display.render import (  # noqa: E402
     render_events,
 )
 from menu_display.render import render_menu  # noqa: E402
-from menu_format import empty_draft_row, parse_abv, parse_price  # noqa: E402
+from menu_format import empty_draft_row, empty_queue_row, parse_abv, parse_price  # noqa: E402
 from menu_storage import save_menu_json  # noqa: E402
 from paths import load_config, root_path  # noqa: E402
 
@@ -36,14 +36,14 @@ ROLE = os.environ.get("CDR_ROLE", "editor")
 
 def normalize_menu_drafts(menu: dict, layout: dict) -> None:
     draft_count = layout.get("draft_row_count", 14)
-    queue_count = layout.get("draft_queue_row_count", 4)
+    queue_count = layout.get("draft_queue_row_count", 6)
     draft = menu.setdefault("draft", [])
     while len(draft) < draft_count:
         draft.append(empty_draft_row())
     menu["draft"] = draft[:draft_count]
     queue = menu.setdefault("draft_queue", [])
     while len(queue) < queue_count:
-        queue.append(empty_draft_row())
+        queue.append(empty_queue_row())
     menu["draft_queue"] = queue[:queue_count]
 
 
@@ -129,13 +129,14 @@ def create_app(role: str = ROLE) -> Flask:
             if request.form.get(f"draft_{i}_out_of_stock") == "1":
                 draft_row["out_of_stock"] = True
             menu["draft"].append(draft_row)
-        queue_count = layout.get("draft_queue_row_count", 4)
+        queue_count = layout.get("draft_queue_row_count", 6)
         menu["draft_queue"] = []
         for i in range(queue_count):
             menu["draft_queue"].append({
                 "name": request.form.get(f"queue_{i}_name", ""),
                 "abv": parse_abv(request.form.get(f"queue_{i}_abv", "")),
                 "price": parse_price(request.form.get(f"queue_{i}_price", "")),
+                "notes": request.form.get(f"queue_{i}_notes", "").strip(),
             })
         for i in range(layout.get("wine_row_count", 11)):
             menu["wine"]["items"].append({

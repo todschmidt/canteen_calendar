@@ -79,6 +79,10 @@ def empty_draft_row() -> dict:
     return {"name": "", "abv": "", "price": ""}
 
 
+def empty_queue_row() -> dict:
+    return {"name": "", "abv": "", "price": "", "notes": ""}
+
+
 def is_draft_row_blank(row: dict) -> bool:
     return not (row.get("name") or "").strip()
 

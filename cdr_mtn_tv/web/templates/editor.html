@@ -115,7 +115,7 @@
             <p class="subtitle">Queue for upcoming taps — not shown on TV. Promote to live when ready.</p>
             <table class="editor-table">
               <thead>
-                <tr><th>#</th><th></th><th></th><th>Name</th><th>ABV</th><th>Price</th></tr>
+                <tr><th>#</th><th></th><th></th><th>Name</th><th>ABV</th><th>Price</th><th>Notes</th></tr>
               </thead>
               <tbody>
                 {% for i in range(config.menu_layout.draft_queue_row_count) %}
@@ -145,6 +145,7 @@
                       <input type="text" name="queue_{{ i }}_price" value="{{ row.get('price', '') | editor_price }}" inputmode="decimal">
                     </span>
                   </td>
+                  <td><input type="text" name="queue_{{ i }}_notes" value="{{ row.get('notes', '') }}" placeholder="e.g. arrives Fri"></td>
                 </tr>
                 {% endfor %}
               </tbody>
