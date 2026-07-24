@@ -217,12 +217,18 @@ systemctl enable cdr-mtn-tv-startup.service cdr-mtn-tv-web.service
 # ---------------------------------------------------------------------------
 # 7. Cron
 # ---------------------------------------------------------------------------
+# Daily TV2 refresh (1/2/3 PM) + weekly Proton Drive publish (Wed 3:30 PM).
 CRON_REFRESH="cd ${INSTALL_DIR} && ${PYTHON} scripts/refresh_events.py >> ${INSTALL_DIR}/output/refresh.log 2>&1"
+CRON_PUBLISH="cd ${INSTALL_DIR} && ${PYTHON} scripts/publish_monthly_poster.py >> ${INSTALL_DIR}/output/publish.log 2>&1"
 (
-  run_as_user crontab -l 2>/dev/null | grep -v "scripts/refresh_events.py" || true
+  run_as_user crontab -l 2>/dev/null \
+    | grep -v "scripts/refresh_events.py" \
+    | grep -v "scripts/publish_monthly_poster.py" \
+    || true
   echo "0 13 * * * ${CRON_REFRESH}"
   echo "0 14 * * * ${CRON_REFRESH}"
   echo "0 15 * * * ${CRON_REFRESH}"
+  echo "30 15 * * 3 ${CRON_PUBLISH}"
 ) | run_as_user crontab -
 
 # ---------------------------------------------------------------------------

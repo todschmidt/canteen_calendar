@@ -13,7 +13,7 @@
 #   - lightdm drop-in: /etc/lightdm/lightdm.conf.d/50-cdr-mtn-tv.conf
 #   - Xorg no-blank: /etc/X11/xorg.conf.d/99-cdr-mtn-tv-no-blank.conf
 #   - X session desktop: /usr/share/xsessions/cdr-mtn-tv.desktop
-#   - crontab entry for scripts/refresh_events.py (cdr_mtn_tv user)
+#   - crontab entries for refresh_events.py / publish_monthly_poster.py
 #
 # Does NOT remove:
 #   - cdr_mtn_tv user account or home directory
@@ -89,12 +89,14 @@ if [[ -f "${HOME_DIR}/.xsession" ]]; then
   rm -f "${HOME_DIR}/.xsession"
 fi
 
-# Daily events refresh cron (cdr_mtn_tv user only)
+# Events refresh + Proton publish cron (cdr_mtn_tv user only)
 if id "${APP_USER}" >/dev/null 2>&1; then
-  if sudo -u "${APP_USER}" crontab -l 2>/dev/null | grep -q "scripts/refresh_events.py"; then
-    echo "--- Removing refresh_events cron for ${APP_USER} ---"
+  if sudo -u "${APP_USER}" crontab -l 2>/dev/null \
+    | grep -qE "scripts/(refresh_events|publish_monthly_poster)\\.py"; then
+    echo "--- Removing events/publish cron for ${APP_USER} ---"
     sudo -u "${APP_USER}" crontab -l 2>/dev/null \
       | grep -v "scripts/refresh_events.py" \
+      | grep -v "scripts/publish_monthly_poster.py" \
       | sudo -u "${APP_USER}" crontab - 2>/dev/null || true
   fi
 fi
@@ -111,6 +113,6 @@ systemctl restart lightdm.service 2>/dev/null || true
 
 echo ""
 echo "=== Cleanup complete ==="
-echo "Removed systemd units, lightdm drop-in, .xsession, and refresh cron."
+echo "Removed systemd units, lightdm drop-in, .xsession, and events/publish cron."
 echo "Repo left at: ${INSTALL_DIR}"
 echo "Re-install with: sudo bash ${INSTALL_DIR}/scripts/install_pi.sh"

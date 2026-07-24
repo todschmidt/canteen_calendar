@@ -11,7 +11,7 @@ Runs on a Raspberry Pi 4 with two 1080p HDMI outputs:
 | TV | Resolution | Content | Update method |
 |----|------------|---------|---------------|
 | TV1 | 1920×1080 landscape | Draft & food menu table | Web editor → Generate button |
-| TV2 | 1920×1080 (rendered portrait, rotated −90°) | This Week + Upcoming events poster | Daily 1/2/3 PM cron + startup refresh |
+| TV2 | 1920×1080 (rendered portrait, rotated −90°) | This Week + Upcoming events poster | Daily 1/2/3 PM cron + startup refresh; portrait also published to Proton Drive Wed 3:30 PM |
 
 **Pi production:** TVs use `feh` to display JPG files directly (lightweight, no browser on TVs).
 
@@ -81,7 +81,9 @@ This script:
    - `cdr-mtn-tv-startup` — on boot: refresh events + render menu JPGs
    - `cdr-mtn-tv-web` — Flask editor on port 9000 (starts after startup)
 5. Configures lightdm autologin → extended dual-HDMI xrandr → `feh` on `:0` (TV1 + TV2)
-6. Adds cron (as `cdr_mtn_tv`): `0 13,14,15 * * *` — daily 1 PM, 2 PM, and 3 PM events refresh
+6. Adds cron (as `cdr_mtn_tv`):
+   - `0 13,14,15 * * *` — daily 1/2/3 PM TV2 events refresh
+   - `30 15 * * 3` — Wednesday 3:30 PM monthly poster → Proton Drive
 
 **Boot order:** `network` → startup (images + ready marker) → lightdm autologin → wait HDMI → feh displays
 
@@ -125,11 +127,54 @@ All settings in [`config.json`](config.json):
 | `placeholders` | Default header/footer text |
 | `display_refresh_seconds` | Image poll interval (debug pages + feh `--reload`) |
 | `ports` | Debug mode ports: editor 9000, tv1 9001, tv2 9002 |
-| `cron_schedules` | Documented cron expressions (`0 13 * * *`, `0 14 * * *`, `0 15 * * *`) |
+| `cron_schedules` | Documented daily TV2 refresh cron (`0 13 * * *`, `0 14 * * *`, `0 15 * * *`) |
+| `proton_drive_cron` | Weekly Proton publish (`30 15 * * 3` = Wed 3:30 PM) |
+| `output.monthly_poster` | Portrait JPG path (`output/canteenmonthlyposter.jpg`) |
+| `proton_drive` | rclone remote + `My files/Calendar` upload settings |
 
 Editable menu content is stored in [`data/menu.json`](data/menu.json) (gitignored on the Pi — live data is never overwritten by `git pull`). Each save keeps the three previous versions as `menu.json.bak1` … `menu.json.bak3`.
 
 <<<END_SECTION>>>
+
+<<<SECTION:PROTON_DRIVE>>>
+
+## Proton Drive (monthly poster)
+
+Once a week (Wednesday 3:30 PM), the Pi regenerates the **portrait** poster and uploads it via rclone to `My files/Calendar/canteenmonthlyposter.jpg`.
+
+TV2 still uses the rotated landscape file; only the portrait monthly poster is uploaded.
+
+Upload failures are **non-fatal** (logged to `output/publish.log`). Missing rclone or a bad remote will not break cron or TV refresh.
+
+### One-time setup on the Pi
+
+```bash
+# Install latest rclone (apt packages are often too old for Proton Drive)
+curl https://rclone.org/install.sh | sudo bash
+
+# As cdr_mtn_tv — interactive config helper
+sudo -u cdr_mtn_tv -H bash /home/cdr_mtn_tv/canteen_calendar/cdr_mtn_tv/scripts/setup_proton_drive.sh
+```
+
+Headless auth: on a laptop with a browser run `rclone authorize protondrive`, then paste the token into the Pi when `rclone config` asks (say **n** to auto-config). Log into Proton Drive in a browser at least once first so encryption keys exist.
+
+Config keys in `config.json`:
+
+| Key | Default |
+|-----|---------|
+| `proton_drive.enabled` | `true` |
+| `proton_drive.rclone_remote` | `protondrive` |
+| `proton_drive.remote_dir` | `My files/Calendar` |
+| `proton_drive.remote_filename` | `canteenmonthlyposter.jpg` |
+
+Manual test:
+
+```bash
+cd /home/cdr_mtn_tv/canteen_calendar/cdr_mtn_tv
+./venv/bin/python scripts/publish_monthly_poster.py
+```
+
+After pulling this feature, re-run `sudo bash scripts/install_pi.sh` so the Wednesday cron is installed.
 
 <<<SECTION:FONTS>>>
 
@@ -212,6 +257,14 @@ Check: `DISPLAY=:0 xset q` — DPMS should be Disabled, timeout 0.
 - Check cron: `crontab -l`
 - Manual refresh: `python scripts/refresh_events.py`
 - Check log: `output/refresh.log`
+
+### Proton Drive poster not updating
+
+- Check Wednesday cron: `crontab -l` should include `publish_monthly_poster.py`
+- Manual publish: `python scripts/publish_monthly_poster.py`
+- Check log: `output/publish.log` (rclone warnings are expected if Drive is offline)
+- Confirm remote: `rclone lsd protondrive:'My files'`
+- Re-run `scripts/setup_proton_drive.sh` if the remote is missing
 
 ### TV1 not updating after Generate
 

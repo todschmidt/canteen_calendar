@@ -28,14 +28,12 @@ python main.py
 
 ### Generating the image
 
-Running the script will then just be a case of running these commands
+From `tv_display/`, run:
 
-1. Start power shell. Normally Start Menu -> Powershell but I am not familiar with Windows 11. I might have pinned the icon to your taskbar.
-2. ```cd canteen_calendar```
-3. ```git pull``` # just to make sure you have the latest version
-4. ```python main.py``` # This will automatically generate the file canteenmonthlyposter.jpg and open an image viewer to preview it.
+```bash
+python main.py
+```
 
+This delegates to `cdr_mtn_tv`’s events renderer (single source of truth), copies `canteenmonthlyposter.jpg` into `tv_display/`, and opens a preview.
 
-This generates a canteenmonthlyposter.jpg in 1080x1920 format, suitable for a TV in portrait mode.
-
-Will probably need to tweak that since TVs tend to overscan, ie cut off edges.
+On the Raspberry Pi, the same portrait is published weekly to Proton Drive (`My files/Calendar`) — see `cdr_mtn_tv/README.md`.

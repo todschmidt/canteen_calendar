@@ -376,6 +376,17 @@ def render_events(config: dict | None = None, debug: int = 0) -> Path:
             debug=debug,
         )
 
+    portrait_rel = config.get("output", {}).get(
+        "monthly_poster", "output/canteenmonthlyposter.jpg"
+    )
+    portrait_path = root_path(portrait_rel)
+    portrait_path.parent.mkdir(parents=True, exist_ok=True)
+    calendar.save(portrait_path, quality=95)
+    print(
+        f"Saved monthly poster to {portrait_path} "
+        f"({calendar.width}x{calendar.height})"
+    )
+
     rotated = calendar.rotate(rotate_degrees, expand=True)
     rotated.save(output_path, quality=95)
     print(f"Saved events poster to {output_path} ({rotated.width}x{rotated.height})")

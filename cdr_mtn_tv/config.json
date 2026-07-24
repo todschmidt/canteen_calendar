@@ -44,11 +44,19 @@
   "display_refresh_seconds": 30,
   "ports": { "editor": 9000, "tv1": 9001, "tv2": 9002 },
   "cron_schedules": ["0 13 * * *", "0 14 * * *", "0 15 * * *"],
+  "proton_drive_cron": "30 15 * * 3",
   "assets": {
     "events_header": "assets/header.png"
   },
   "output": {
     "tv1_menu": "output/tv1_menu.jpg",
-    "tv2_events": "output/tv2_events.jpg"
+    "tv2_events": "output/tv2_events.jpg",
+    "monthly_poster": "output/canteenmonthlyposter.jpg"
+  },
+  "proton_drive": {
+    "enabled": true,
+    "rclone_remote": "protondrive",
+    "remote_dir": "My files/Calendar",
+    "remote_filename": "canteenmonthlyposter.jpg"
   }
 }
