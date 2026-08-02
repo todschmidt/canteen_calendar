@@ -156,7 +156,24 @@ curl https://rclone.org/install.sh | sudo bash
 sudo -u cdr_mtn_tv -H bash /home/cdr_mtn_tv/canteen_calendar/cdr_mtn_tv/scripts/setup_proton_drive.sh
 ```
 
-Headless auth: on a laptop with a browser run `rclone authorize protondrive`, then paste the token into the Pi when `rclone config` asks (say **n** to auto-config). Log into Proton Drive in a browser at least once first so encryption keys exist.
+**Auth notes (Proton Drive is not OAuth):** do **not** use `rclone authorize protondrive` — that only works for OAuth backends and fails with `can't authorize fs "protondrive"`. Configure with username + password (and 2FA if enabled):
+
+```bash
+# On the Pi as cdr_mtn_tv (or copy rclone.conf after creating on a laptop)
+rclone config
+# n → name: protondrive → type: protondrive → username / password → 2FA if asked
+```
+
+Or non-interactive:
+
+```bash
+rclone config create protondrive protondrive \
+  username 'you@example.com' \
+  password "$(rclone obscure 'YOUR_PASSWORD')"
+# If 2FA: add  --protondrive-2fa=123456  on first connect, or set otp_secret_key
+```
+
+Log into Proton Drive in a browser at least once first so encryption keys exist. Prefer the same recent rclone version on the Pi and any laptop used for testing.
 
 Config keys in `config.json`:
 
@@ -265,6 +282,27 @@ Check: `DISPLAY=:0 xset q` — DPMS should be Disabled, timeout 0.
 - Check log: `output/publish.log` (rclone warnings are expected if Drive is offline)
 - Confirm remote: `rclone lsd protondrive:'My files'`
 - Re-run `scripts/setup_proton_drive.sh` if the remote is missing
+
+### Proton Drive: “Item cannot be decrypted”
+
+rclone’s Proton Drive backend is third-party and can upload files the **official web/app clients cannot decrypt** (encryption / revision mismatch). Shared links and the Drive UI will show “Item cannot be decrypted” even though rclone listed the upload as OK.
+
+**Recover the bad file**
+
+1. Delete it in the Proton Drive web UI if possible, or via rclone:
+   ```bash
+   rclone deletefile protondrive:'My files/Calendar/canteenmonthlyposter.jpg'
+   ```
+2. Re-upload as a **new** file (do not overwrite an old broken revision in place):
+   ```bash
+   rclone copyto output/canteenmonthlyposter.jpg \
+     protondrive:'My files/Calendar/canteenmonthlyposter.jpg'
+   ```
+3. Or upload once through the Proton Drive website / desktop app to confirm the destination folder is healthy.
+
+`publish_monthly_poster.py` deletes the remote file before `copyto` so each weekly publish creates a fresh object instead of stacking a bad revision.
+
+If decrypt errors keep returning after a fresh upload on current rclone, treat Proton Drive sync as best-effort — Proton’s own SDK is the supported path long-term.
 
 ### TV1 not updating after Generate
 

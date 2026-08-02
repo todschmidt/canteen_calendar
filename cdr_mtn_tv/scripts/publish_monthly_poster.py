@@ -38,6 +38,21 @@ def _upload_poster(local_path: Path, config: dict) -> None:
         print(f"WARN: poster missing at {local_path} - skipping upload")
         return
 
+    # Delete first so we create a fresh encrypted object. Overwriting an
+    # existing Proton Drive revision via rclone often yields files the
+    # official web/app clients cannot decrypt ("Item cannot be decrypted").
+    print(f"Removing prior remote file (if any): {dest}")
+    try:
+        subprocess.run(
+            [rclone, "deletefile", dest],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARN: remote delete skipped: {exc}")
+
     cmd = [
         rclone,
         "copyto",
@@ -67,6 +82,7 @@ def _upload_poster(local_path: Path, config: dict) -> None:
         return
 
     print("Proton Drive upload OK")
+
 
 
 def main() -> int:
