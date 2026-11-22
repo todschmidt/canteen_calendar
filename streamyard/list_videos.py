@@ -14,6 +14,16 @@ s3://cedar-mountain-podcast-dev-podcast-files/videos-news/. boto3 uses the
 standard AWS environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
 and AWS_REGION or AWS_DEFAULT_REGION). An object already stored under that
 filename is left in place.
+
+After a video is in the bucket, posts that link to
+https://streamyard.com/{mediaId} are updated to
+https://cedarmountainnews.todschmidt.com/videos-news/{filename}. Set
+WORDPRESS_USER and WORDPRESS_APP_PASSWORD (an application password). A post
+that does not contain the StreamYard link is left unchanged.
+
+--sync walks every recording from oldest to newest. Add --confirm to ask
+before each download, upload, and link update. y does that recording, n skips
+it, q stops.
 """
 
 from __future__ import annotations
@@ -40,6 +50,9 @@ PAGE_SIZE = 20
 MAX_PAGES = 200
 S3_URI = "s3://cedar-mountain-podcast-dev-podcast-files/videos-news/"
 S3_REGION_FALLBACK = "us-east-1"
+CLOUDFRONT_BASE = "https://cedarmountainnews.todschmidt.com/videos-news/"
+WORDPRESS_URL = "https://cedarmountaincanteen.com"
+WORDPRESS_TYPES = ("posts", "pages", "tribe_events")
 
 
 def folder_from_url(url: str) -> tuple[str, str]:
@@ -281,6 +294,223 @@ def upload_video(path: Path) -> str:
     return uri
 
 
+def cloudfront_url(filename: str) -> str:
+    return CLOUDFRONT_BASE + urllib.parse.quote(filename)
+
+
+def wordpress_auth() -> tuple[str, dict[str, str]] | None:
+    user = os.environ.get("WORDPRESS_USER", "").strip()
+    password = os.environ.get("WORDPRESS_APP_PASSWORD", "").replace(" ", "")
+    if not user or not password:
+        return None
+    token = base64.b64encode(f"{user}:{password}".encode()).decode()
+    base = os.environ.get("WORDPRESS_URL", WORDPRESS_URL).rstrip("/")
+    return base, {"Authorization": f"Basic {token}"}
+
+
+def wp_json(url: str, auth_header: dict[str, str], timeout: float, method: str = "GET", body: dict | None = None):
+    data = None if body is None else json.dumps(body).encode()
+    headers = {"Accept": "application/json", "User-Agent": USER_AGENT, **auth_header}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8", errors="replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        return exc.code, detail
+
+
+def replace_streamyard_link(media_id: str, filename: str, timeout: float) -> None:
+    """Point WordPress hrefs for this recording at CloudFront.
+
+    Missing links are not an error. Live /watch/ links are a different path
+    and are not changed.
+    """
+    auth = wordpress_auth()
+    streamyard = f"https://streamyard.com/{media_id}"
+    replacement = cloudfront_url(filename)
+    if auth is None:
+        print(
+            "wordpress: skipped (set WORDPRESS_USER and WORDPRESS_APP_PASSWORD "
+            f"to replace {streamyard})"
+        )
+        return
+
+    base, header = auth
+    pattern = re.compile(
+        rf"https?://streamyard\.com/{re.escape(media_id)}/?(?=[\"'\s<>]|$)",
+        re.IGNORECASE,
+    )
+    updated = 0
+    for rest_base in WORDPRESS_TYPES:
+        page = 1
+        while page <= 20:
+            query = urllib.parse.urlencode(
+                {
+                    "search": media_id,
+                    "per_page": 100,
+                    "page": page,
+                    "context": "edit",
+                    "status": "any",
+                }
+            )
+            status, payload = wp_json(
+                f"{base}/wp-json/wp/v2/{rest_base}?{query}",
+                header,
+                timeout,
+            )
+            if status == 400 and page > 1:
+                break
+            if status in {401, 403}:
+                print(f"wordpress: {rest_base} rejected the application password (HTTP {status})")
+                return
+            if status == 404:
+                break
+            if status != 200 or not isinstance(payload, list):
+                print(f"wordpress: {rest_base} search returned HTTP {status}")
+                break
+            if not payload:
+                break
+            for post in payload:
+                raw = ""
+                content = post.get("content")
+                if isinstance(content, dict):
+                    raw = content.get("raw") or ""
+                if not raw or not pattern.search(raw):
+                    continue
+                new_raw, count = pattern.subn(replacement, raw)
+                if count == 0 or new_raw == raw:
+                    continue
+                write_status, write_body = wp_json(
+                    f"{base}/wp-json/wp/v2/{rest_base}/{post.get('id')}",
+                    header,
+                    timeout,
+                    method="POST",
+                    body={"content": new_raw},
+                )
+                title = post.get("title")
+                title_text = title.get("raw") if isinstance(title, dict) else title
+                if write_status in {200, 201}:
+                    updated += 1
+                    print(f"wordpress: updated {rest_base} {post.get('id')} {title_text!r} ({count} link(s))")
+                else:
+                    detail = write_body if isinstance(write_body, str) else json.dumps(write_body)[:300]
+                    print(f"wordpress: failed to update {rest_base} {post.get('id')} HTTP {write_status} {detail}")
+            if len(payload) < 100:
+                break
+            page += 1
+
+    if updated == 0:
+        print(f"wordpress: link not found ({streamyard})")
+    else:
+        print(f"wordpress: {updated} item(s) now point to {replacement}")
+
+
+def episode_destination(episode: dict) -> tuple[Path, str, str]:
+    dest = Path(__file__).resolve().parent / "downloads" / safe_filename(episode_title(episode))
+    bucket, key = s3_target(dest.name)
+    return dest, bucket, key
+
+
+def episode_action(dest: Path, bucket: str, key: str) -> str:
+    if s3_object_exists(bucket, key):
+        return "already in S3; update the WordPress link only"
+    if dest.is_file():
+        return "upload the local file, then update the WordPress link"
+    return "download, upload, then update the WordPress link"
+
+
+def confirm_episode(index: int, total: int, episode: dict, dest: Path, bucket: str, key: str) -> str:
+    """Return yes, skip, or quit. Anything else is asked again."""
+    print()
+    print(
+        f"[{index}/{total}] {episode.get('id')}  started={episode_started(episode)}  "
+        f"title={episode_title(episode)!r}"
+    )
+    print(f"  file: {dest.name}")
+    print(f"  s3:   s3://{bucket}/{key}")
+    print(f"  link: {cloudfront_url(dest.name)}")
+    print(f"  next: {episode_action(dest, bucket, key)}")
+    while True:
+        try:
+            answer = input("Do this one? [y]es / [n]ext / [q]uit: ").strip().lower()
+        except EOFError:
+            print()
+            return "quit"
+        if answer in {"y", "yes"}:
+            return "yes"
+        if answer in {"n", "next", "s", "skip"}:
+            return "skip"
+        if answer in {"q", "quit"}:
+            return "quit"
+        print("Type y, n, or q.")
+
+
+def process_episode(folder_id: str, episode: dict, jwt: str, timeout: float) -> int:
+    """Download if needed, upload unless the key exists, then update WordPress."""
+    dest, bucket, key = episode_destination(episode)
+    if s3_object_exists(bucket, key):
+        print(f"already in bucket: s3://{bucket}/{key}")
+    else:
+        if not dest.is_file():
+            video_url = signed_video_url(folder_id, episode, jwt, timeout)
+            try:
+                download_file(video_url, dest, max(timeout, 120.0))
+            except urllib.error.HTTPError as exc:
+                print(f"FAILED: download HTTP {exc.code}")
+                print(exc.read(500).decode("utf-8", errors="replace"))
+                return 1
+            except urllib.error.URLError as exc:
+                print(f"FAILED: download could not reach storage ({exc.reason})")
+                return 2
+        else:
+            print(f"local file already downloaded: {dest}")
+        upload_video(dest)
+    media_id = episode.get("id")
+    if isinstance(media_id, str) and media_id:
+        replace_streamyard_link(media_id, dest.name, timeout)
+    return 0
+
+
+def sync_episodes(folder_id: str, episodes: list[dict], jwt: str, timeout: float, confirm: bool) -> int:
+    ordered = sorted(
+        episodes,
+        key=lambda episode: (episode_started(episode) == "", episode_started(episode), str(episode.get("id") or "")),
+    )
+    total = len(ordered)
+    if confirm:
+        print(f"sync: {total} recording(s), oldest first. y does one, n skips it, q stops.")
+    else:
+        print(f"sync: {total} recording(s), oldest first.")
+    done = 0
+    skipped = 0
+    for index, episode in enumerate(ordered, start=1):
+        dest, bucket, key = episode_destination(episode)
+        if confirm:
+            choice = confirm_episode(index, total, episode, dest, bucket, key)
+            if choice == "quit":
+                print(f"stopped. updated {done}, skipped {skipped}, left {total - index + 1}.")
+                return 0
+            if choice == "skip":
+                skipped += 1
+                print("skipped")
+                continue
+        else:
+            print()
+            print(
+                f"[{index}/{total}] {episode.get('id')}  started={episode_started(episode)}  "
+                f"title={episode_title(episode)!r}"
+            )
+        status = process_episode(folder_id, episode, jwt, timeout)
+        if status != 0:
+            return status
+        done += 1
+    print(f"sync finished. updated {done}, skipped {skipped}.")
+    return 0
+
+
 def download_file(url: str, dest: Path, timeout: float) -> None:
     parsed = urllib.parse.urlsplit(url)
     print(f"GET {parsed.scheme}://{parsed.netloc}{parsed.path}")
@@ -310,7 +540,21 @@ def main() -> int:
         action="store_true",
         help="Download only the oldest recording into streamyard/downloads",
     )
+    parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="Download, upload, and update links for every recording, oldest first",
+    )
+    parser.add_argument(
+        "--confirm",
+        action="store_true",
+        help="With --sync, ask before each one. y does it, n skips it, q stops",
+    )
     args = parser.parse_args()
+    if args.download_oldest and args.sync:
+        parser.error("Use either --download-oldest or --sync.")
+    if args.confirm and not args.sync:
+        parser.error("--confirm is used with --sync.")
 
     workspace_id, folder_id = folder_from_url(args.url)
     jwt = jwt_value()
@@ -355,7 +599,7 @@ def main() -> int:
         print(f"page {page}: {len(episodes)} recording(s)")
         for episode in episodes:
             if isinstance(episode, dict):
-                if not args.download_oldest:
+                if not args.download_oldest and not args.sync:
                     print_episode(episode)
                 episodes_all.append(episode)
 
@@ -371,6 +615,11 @@ def main() -> int:
         print(f"STOPPED: hit the {MAX_PAGES} page cap")
 
     print(f"OK: {len(episodes_all)} recording(s)")
+    if args.sync:
+        if not episodes_all:
+            print("No recordings to sync.")
+            return 1
+        return sync_episodes(folder_id, episodes_all, jwt, args.timeout, args.confirm)
     if not args.download_oldest:
         return 0
     if not episodes_all:
@@ -382,26 +631,7 @@ def main() -> int:
         f"oldest: {oldest.get('id')}  started={episode_started(oldest)}  "
         f"title={episode_title(oldest)!r}"
     )
-    dest = Path(__file__).resolve().parent / "downloads" / safe_filename(episode_title(oldest))
-    bucket, key = s3_target(dest.name)
-    if s3_object_exists(bucket, key):
-        print(f"already in bucket: s3://{bucket}/{key}")
-        return 0
-    if not dest.is_file():
-        video_url = signed_video_url(folder_id, oldest, jwt, args.timeout)
-        try:
-            download_file(video_url, dest, max(args.timeout, 120.0))
-        except urllib.error.HTTPError as exc:
-            print(f"FAILED: download HTTP {exc.code}")
-            print(exc.read(500).decode("utf-8", errors="replace"))
-            return 1
-        except urllib.error.URLError as exc:
-            print(f"FAILED: download could not reach storage ({exc.reason})")
-            return 2
-    else:
-        print(f"local file already downloaded: {dest}")
-    upload_video(dest)
-    return 0
+    return process_episode(folder_id, oldest, jwt, args.timeout)
 
 
 if __name__ == "__main__":
