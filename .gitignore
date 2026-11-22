@@ -199,3 +199,5 @@ podcast/terraform/layer
 tmp/*
 cdr_mtn_tv/output/*
 !cdr_mtn_tv/output/.gitkeep
+
+streamyard/downloads/
