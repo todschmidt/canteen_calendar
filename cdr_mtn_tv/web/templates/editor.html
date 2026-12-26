@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="refresh" content="300">
   <title>Menu Editor — cdr_mtn_tv</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <style>
@@ -20,16 +19,20 @@
   {% include '_nav.html' %}
 
   <main>
-    <div class="page-header">
+    <div class="editor-toolbar">
+      <button type="submit" form="menu-form" class="primary">Save &amp; Generate TV1 Image</button>
       <a
         href="{{ url_for('editor', saved='refreshed') }}"
-        class="button"
-        onclick="return confirm('Reload menu from server? Unsaved changes will be lost.')"
+        class="button refresh-menu"
       >Refresh</a>
+      <span id="reload-status" class="reload-status" hidden></span>
+    </div>
+
+    <div class="page-header">
       <div>
         <h1>TV1 Menu Editor</h1>
         <p class="subtitle menu-updated">
-          {% if menu_updated %}Server copy updated {{ menu_updated }} · {% endif %}Page reloads every 5 minutes.
+          {% if menu_updated %}Server copy updated {{ menu_updated }} · {% endif %}Reloads every 5 minutes only when there are no unsaved edits.
         </p>
       </div>
     </div>
@@ -257,6 +260,10 @@
 
       <div class="actions">
         <button type="submit" class="primary">Save &amp; Generate TV1 Image</button>
+        <a
+          href="{{ url_for('editor', saved='refreshed') }}"
+          class="button refresh-menu"
+        >Refresh</a>
       </div>
     </form>
 

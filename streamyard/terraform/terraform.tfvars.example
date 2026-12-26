@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars to override defaults. Do not commit terraform.tfvars.
+
+aws_region  = "us-east-1"
+environment = "prod"
+
+# Leave false until the Secrets Manager JSON is stored.
+enable_schedule     = true
+schedule_expression = "rate(15 minutes)"
+
+# lambda_timeout        = 900
+# lambda_memory_size    = 2048
+# ephemeral_storage_mb  = 4096

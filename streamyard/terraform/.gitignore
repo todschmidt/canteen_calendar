@@ -1,0 +1,5 @@
+terraform.tfvars
+lambda.zip
+.terraform/
+*.tfstate
+*.tfstate.*

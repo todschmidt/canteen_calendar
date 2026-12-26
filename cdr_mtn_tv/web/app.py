@@ -36,7 +36,7 @@ ROLE = os.environ.get("CDR_ROLE", "editor")
 
 def normalize_menu_drafts(menu: dict, layout: dict) -> None:
     draft_count = layout.get("draft_row_count", 14)
-    queue_count = layout.get("draft_queue_row_count", 6)
+    queue_count = layout.get("draft_queue_row_count", 11)
     draft = menu.setdefault("draft", [])
     while len(draft) < draft_count:
         draft.append(empty_draft_row())
@@ -129,7 +129,7 @@ def create_app(role: str = ROLE) -> Flask:
             if request.form.get(f"draft_{i}_out_of_stock") == "1":
                 draft_row["out_of_stock"] = True
             menu["draft"].append(draft_row)
-        queue_count = layout.get("draft_queue_row_count", 6)
+        queue_count = layout.get("draft_queue_row_count", 11)
         menu["draft_queue"] = []
         for i in range(queue_count):
             menu["draft_queue"].append({
